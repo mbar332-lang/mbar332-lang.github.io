@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mbar332 github</title>
+<meta name="description" content="Hry od Mbar332: vedomostný kvíz World Question 2026 a strieľačka Sliepkový front. Vyber si hru a zabojuj o miesto v rebríčku.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1026;--card:#141b3d;--ink:#eef2ff;--mut:#9aa6d8;--gold:#ffd54a;--acc:#3be4ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#26318a 0,transparent 60%),radial-gradient(900px 500px at 100% 0,#5a1d6e 0,transparent 55%),var(--bg);color:var(--ink);font:16px/1.55 Rubik,"Segoe UI",Arial,sans-serif;min-height:100vh}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{max-width:1180px;margin:0 auto;padding:36px 18px 10px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:14px}
+.logo .usd{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font:900 30px Rubik;color:#13210f;background:linear-gradient(145deg,#8dff9c,#1fbf5b);box-shadow:0 6px 24px rgba(31,191,91,.45)}
+h1{margin:0;font-size:clamp(34px,6vw,54px);line-height:1.05;font-weight:900;letter-spacing:-.5px}
+h1 span{background:linear-gradient(90deg,#ffd54a,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{color:var(--mut);margin:4px 0 0}
+.me{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);padding:8px 14px;border-radius:999px;font-weight:600}
+.me b{font-size:24px}.me[hidden]{display:none}
+main{max-width:1180px;margin:0 auto;padding:16px 18px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:22px}
+.game{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),var(--card);border:1px solid rgba(255,255,255,.12);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 16px 40px rgba(0,0,0,.35);transition:transform .2s,box-shadow .2s}
+.game:hover{transform:translateY(-4px);box-shadow:0 22px 50px rgba(0,0,0,.5)}
+.shot{position:relative;display:block;aspect-ratio:16/9;overflow:hidden}
+.shot img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
+.game:hover .shot img{transform:scale(1.04)}
+.badge{position:absolute;left:14px;top:14px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600}
+.body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:12px;flex:1}
+.body h2{margin:0;font-size:28px;line-height:1.1;font-weight:800}
+.body p{margin:0;color:var(--mut)}
+.play{align-self:flex-start;text-decoration:none;font-weight:800;font-size:18px;padding:12px 28px;border-radius:14px;background:linear-gradient(180deg,#ffe36b,#f0a90f);color:#231a00;box-shadow:0 5px 0 #9a6a00,0 10px 22px rgba(240,169,15,.35)}
+.play:active{transform:translateY(3px);box-shadow:0 2px 0 #9a6a00}
+.play:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.top h3{margin:6px 0 8px;font-size:15px;color:var(--gold);font-weight:700}
+.lb{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lb li{display:grid;grid-template-columns:30px 32px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
+.lb .rk{font-weight:800;text-align:center;color:var(--mut)}.lb li:nth-child(1) .rk{color:#ffd700}.lb li:nth-child(2) .rk{color:#d9e2ec}.lb li:nth-child(3) .rk{color:#e0965a}
+.lb .ava{font-size:22px;text-align:center}.lb .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .sc{font-weight:800;color:#6ff5c6}
+.msg{color:var(--mut);font-size:14px}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 18px 36px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="usd">$</div><div><h1>mbar332 <span>github</span></h1><p class="tag">Hry od Mbar332 · vyber si hru a zabojuj o miesto v rebríčku</p></div></div>
+  <div class="me" id="me" hidden><b id="meAv"></b><span id="meNick"></span></div>
+</header>
+<main>
+  <div class="grid" id="games"></div>
+</main>
+<footer>Created by Mbar332 · Prezývka a avatar sa zdieľajú medzi všetkými hrami</footer>
+<script>
+{
+const CFG={url:'https://tixkcthqtyzlodufpihq.supabase.co',key:'sb_publishable_DC-Gay8mpzK6gq8dtS_qDg_66uIiOoV'};
+const GAMES=[
+ {id:'wq',name:'World Question 2026',href:'world-question-2026/',img:'img/world-question.jpg',badge:'🧠 Vedomostný kvíz',
+  desc:'Otázky o svete, politike, organizáciách, osobnostiach, športe aj tradingu. Hlas asistentky Novy, kombá a nápovedy 50 : 50.',
+  table:'scores',sub:r=>`${r.correct}/${r.total} správne`},
+ {id:'sf',name:'Sliepkový front',href:'sliepkovy-front/',img:'img/sliepkovy-front.jpg',badge:'🎯 Akčná strieľačka',
+  desc:'90 sekúnd, tri zbrane a lietajúce sliepky. Prejdi dedinou, lesom a mestom, zostreľ zlatú sliepku a sliepku s helmou.',
+  table:'chicken_scores',sub:r=>`${r.kills} sliepok`}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('games').innerHTML=GAMES.map(g=>`<article class="game">
+  <a class="shot" href="${g.href}"><img src="${g.img}" alt="${esc(g.name)}" loading="lazy"><span class="badge">${g.badge}</span></a>
+  <div class="body"><h2>${esc(g.name)}</h2><p>${esc(g.desc)}</p><a class="play" href="${g.href}">Hrať ▸</a>
+  <div class="top"><h3>🏆 Najlepší hráči</h3><div class="msg" id="m-${g.id}">Načítavam rebríček…</div><ol class="lb" id="lb-${g.id}"></ol></div></div>
+</article>`).join('');
+try{const m=JSON.parse(localStorage.getItem('wq_player')||'null');if(m&&m.nick){$('meAv').textContent=m.av||'🙂';$('meNick').textContent=m.nick;$('me').hidden=false}}catch(e){}
+GAMES.forEach(g=>{
+  fetch(`${CFG.url}/rest/v1/${g.table}?select=*&order=score.desc,created_at.asc&limit=5`,{headers:{apikey:CFG.key}})
+  .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
+  .then(rows=>{const m=$('m-'+g.id);if(!rows.length){m.textContent='Zatiaľ bez výsledkov. Buď prvý!';return}m.textContent='';
+    $('lb-'+g.id).innerHTML=rows.map((r,i)=>`<li><span class="rk">${i+1}.</span><span class="ava">${esc(r.avatar)}</span><span class="nm">${esc(r.nick)} <small style="color:var(--mut);font-weight:400">· ${esc(g.sub(r))}</small></span><span class="sc">${Number(r.score).toLocaleString('sk-SK')}</span></li>`).join('')})
+  .catch(()=>{$('m-'+g.id).textContent='Rebríček sa teraz nedá načítať.'});
+});
+}
+</script>
+</body>
+</html>
