@@ -60,14 +60,14 @@
   <div class="nickerr" id="nickErr"></div>
   <div class="avs" id="avs" role="radiogroup" aria-label="Avatar"></div>
   <button class="btn" id="bStart">NAČÍTAVAM…</button><br>
-  <button class="btn sec" id="bBoard">🏆 Rebríček</button> <button class="btn sec" id="bFull">Celá obrazovka</button>
+  <button class="btn sec" id="bBoard">🏆 Rebríček</button> <button class="btn sec" id="bMusic">🎵 Hudba: zap</button> <button class="btn sec" id="bFull">Celá obrazovka</button>
   <div class="ctr">
     <b>A / D, ← / →</b><span>chôdza (dedina → les → mesto)</span>
     <b>W / Medzerník</b><span>skok</span>
     <b>Myš</b><span>mierenie a streľba</span>
     <b>R / pravé tlačidlo</b><span>prebiť</span>
     <b>1 2 3 / koliesko</b><span>pištoľ · puška · brokovnica</span>
-    <b>P / Esc · M</b><span>pauza · zvuk</span>
+    <b>P / Esc · M</b><span>pauza · zvuk a hudba</span>
   </div>
   <div style="font-size:13px;color:#c9d39a">Vzdialené sliepky = viac bodov · Sliepka s helmou vydrží 2 zásahy · Zlatá sliepka +100 bodov a +5 s</div>
   <div class="credit">Created by Mbar332</div>
@@ -129,6 +129,42 @@ function noiseHit(dur,freq,vol,q){if(!S.ac||!S.on)return;const t=S.ac.currentTim
 function tone(type,f1,f2,dur,vol,delay){if(!S.ac||!S.on)return;const t=S.ac.currentTime+(delay||0),o=S.ac.createOscillator(),g=S.ac.createGain();
   o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.connect(g);g.connect(S.ac.destination);o.start(t);o.stop(t+dur);}
+
+/* ---------- AKČNÁ HUDBA (syntezátor, 140 BPM, A mol) ---------- */
+const MU={on:true,playing:false,step:0,next:0,timer:null,bus:null,intense:0};
+try{MU.on=localStorage.getItem('sf_music')!=='0'}catch(e){}
+const N=m=>440*Math.pow(2,(m-69)/12);
+// akordy po taktoch: Am, Am, F, G | Am, Am, Dm, E
+const PROG=[[45,57,60,64],[45,57,60,64],[41,53,57,60],[43,55,59,62],[45,57,60,64],[45,57,60,64],[38,50,53,57],[40,52,56,59]];
+const LEAD=[76,72,69,72, 76,79,76,72, 77,72,69,72, 74,71,67,71];
+function musicBus(){if(MU.bus||!S.ac)return;const c=S.ac.createDynamicsCompressor();c.threshold.value=-18;c.ratio.value=4;
+  const g=S.ac.createGain();g.gain.value=.32;g.connect(c);c.connect(S.ac.destination);MU.bus=g}
+function mNoise(t,dur,type,freq,vol){const s=S.ac.createBufferSource(),f=S.ac.createBiquadFilter(),g=S.ac.createGain();s.buffer=S.noise;f.type=type;f.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(MU.bus);s.start(t,Math.random()*.3);s.stop(t+dur)}
+function mOsc(t,type,f1,f2,dur,vol,filt){const o=S.ac.createOscillator(),g=S.ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  if(filt){const f=S.ac.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(filt,t);f.frequency.exponentialRampToValueAtTime(filt*.35,t+dur);f.Q.value=6;o.connect(f);f.connect(g)}else o.connect(g);
+  g.connect(MU.bus);o.start(t);o.stop(t+dur+.02)}
+function mStep(i,t){const st=i%16,bar=Math.floor(i/16)%8,ch=PROG[bar],sec=Math.floor(i/128),hot=MU.intense;
+  if([0,3,8,10].includes(st)||(hot&&st===14))mOsc(t,'sine',160,38,.28,1);                         // kopák
+  if(st===4||st===12){mNoise(t,.18,'bandpass',1800,.7);mOsc(t,'triangle',190,120,.1,.35)}          // virbl
+  if(hot&&st===15)mNoise(t,.09,'bandpass',2200,.45);
+  if(st%2===0)mNoise(t,st===14?.16:.04,'highpass',7500,st===14?.22:.16);else if(hot)mNoise(t,.03,'highpass',9000,.09);  // činely
+  const bn=ch[0]+([2,6,10,14].includes(st)?12:0);mOsc(t,'sawtooth',N(bn),0,.12,.38,900);           // basa – šestnástiny
+  if(st===0){ch.slice(1).forEach(n=>mOsc(t,'sawtooth',N(n),0,1.6,.07,2400))}                       // akordová plocha
+  if((sec%2===1||hot)&&st%2===0){const n=LEAD[(st/2+(bar%2)*8)%16]+(bar>=6?-2:0);mOsc(t,'square',N(n),0,.11,.09,3500)}  // melódia
+  if(bar===7&&st>=12)mNoise(t,.08,'bandpass',600+st*300,.25);                                       // prechod
+}
+function musicTick(){if(!MU.playing||!S.ac)return;const spb=60/140/4;
+  while(MU.next<S.ac.currentTime+.15){mStep(MU.step,MU.next);MU.step++;MU.next+=spb}}
+function musicStart(){if(!S.ac||!MU.on||!S.on||MU.playing)return;musicBus();MU.playing=true;MU.step=0;MU.next=S.ac.currentTime+.08;
+  MU.bus.gain.cancelScheduledValues(S.ac.currentTime);MU.bus.gain.setValueAtTime(.32,S.ac.currentTime);
+  clearInterval(MU.timer);MU.timer=setInterval(musicTick,40)}
+function musicStop(fade){if(!MU.playing)return;MU.playing=false;clearInterval(MU.timer);
+  if(MU.bus&&S.ac){const t=S.ac.currentTime;MU.bus.gain.cancelScheduledValues(t);MU.bus.gain.setValueAtTime(MU.bus.gain.value,t);MU.bus.gain.linearRampToValueAtTime(0,t+(fade?1.2:.15))}}
+function musicSet(on){MU.on=on;try{localStorage.setItem('sf_music',on?'1':'0')}catch(e){}
+  const b=document.getElementById('bMusic');if(b)b.textContent=on?'🎵 Hudba: zap':'🔇 Hudba: vyp';
+  if(on&&G.state==='play')musicStart();else if(!on)musicStop()}
 const sfx={
   shot(w){if(w===0){noiseHit(.18,4000,.5);tone('square',220,60,.08,.15)}else if(w===1){noiseHit(.12,6000,.4);tone('square',160,50,.06,.12)}
           else{noiseHit(.45,2500,.8);tone('sawtooth',110,35,.25,.25)}},
@@ -165,7 +201,7 @@ addEventListener('keydown',e=>{audio();keys[e.code]=true;
     if(e.code==='KeyP'||e.code==='Escape')pause(true);
     if(['Space','ArrowUp','KeyW'].includes(e.code))jump();
   }else if(G.state==='pause'&&(e.code==='KeyP'||e.code==='Escape'))pause(false);
-  if(e.code==='KeyM')S.on=!S.on;
+  if(e.code==='KeyM'){S.on=!S.on;if(!S.on)musicStop();else if(G.state==='play')musicStart()}
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.code]=false});
 function toLogic(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
@@ -194,7 +230,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state===
 function switchW(i){if(i===G.wi)return;G.wi=i;G.reloading=0;G.cool=.25;G.bloom=0;sfx.clank()}
 function startReload(){const w=WEAP[G.wi];if(G.reloading>0||G.ammo[G.wi]===w.mag)return;G.reloading=w.reload;sfx.reload()}
 function jump(){if(G.onGround){G.pvy=-680;G.onGround=false;sfx.jump()}}
-function pause(p){if(p&&G.state==='play'){G.state='pause';show('pause')}else if(!p&&G.state==='pause'){G.state='play';hide('pause');last=performance.now()}}
+function pause(p){if(p&&G.state==='play'){G.state='pause';show('pause');musicStop()}else if(!p&&G.state==='pause'){G.state='play';hide('pause');last=performance.now();musicStart()}}
 function shoulder(){const sx=G.px-G.camX,sy=GY-G.py;return[sx+(G.facing>0?4:-4),sy-62]}
 function tryFire(){
   const w=WEAP[G.wi];if(G.reloading>0||G.cool>0)return;if(!w.auto&&G.fireLatched)return;G.fireLatched=true;
@@ -341,7 +377,7 @@ function drawHUD(){
 
 /* ---------- UPDATE ---------- */
 function update(dt){
-  G.t+=dt;G.time-=dt;
+  G.t+=dt;G.time-=dt;MU.intense=G.time<30?1:0;
   if(G.time<=0){G.time=0;endGame();return}
   // pohyb
   const L=keys.KeyA||keys.ArrowLeft||inp.tL,Rr=keys.KeyD||keys.ArrowRight||inp.tR;
@@ -407,8 +443,8 @@ G.input=inp;G.keys=keys;G.cPos=cPos;G.fire=()=>{G.fireLatched=false;tryFire()};
 /* ---------- MENU ---------- */
 const $=id=>document.getElementById(id);
 function show(id){$(id).classList.add('show')}function hide(id){$(id).classList.remove('show')}
-function start(){audio();hide('menu');hide('over');hide('pause');hide('board');reset();last=performance.now()}
-function endGame(){G.state='over';inp.down=false;const acc=G.shots?Math.round(G.hits/G.shots*100):0;let rec=false;
+function start(){audio();hide('menu');hide('over');hide('pause');hide('board');reset();last=performance.now();musicStop();setTimeout(musicStart,60)}
+function endGame(){G.state='over';musicStop(true);inp.down=false;const acc=G.shots?Math.round(G.hits/G.shots*100):0;let rec=false;
   if(G.score>best){best=G.score;rec=true;try{localStorage.setItem('sliepkovyFrontBest',best)}catch(e){}}
   $('newRec').style.display=rec?'block':'none';
   $('stats').innerHTML=`Skóre: <b>${G.score}</b><br>Zostrelené sliepky: <b>${G.kills}</b><br>Presnosť: <b>${acc} %</b><br>Prejdená vzdialenosť: <b>${Math.round(G.maxX/40)} m</b><br>Rekord: <b>${best}</b>`;
@@ -460,13 +496,13 @@ function loadBoard(){const L=$('lb'),M=$('lbMsg');L.innerHTML='';M.textContent='
   .catch(e=>{console.warn(e);M.textContent='Rebríček sa nepodarilo načítať. Skús to o chvíľu znova.'})}
 function openBoard(){hide('menu');hide('over');show('board');loadBoard()}
 $('lbTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;LBP=b.dataset.p;[...$('lbTabs').children].forEach(x=>x.classList.toggle('on',x===b));loadBoard()});
-$('bBoard').onclick=openBoard;$('bOverBoard').onclick=openBoard;
+$('bBoard').onclick=openBoard;$('bMusic').onclick=()=>{audio();musicSet(!MU.on)};musicSet(MU.on);$('bOverBoard').onclick=openBoard;
 $('lbBack').onclick=()=>{hide('board');G.state='menu';show('menu')};
 $('lbPlay').onclick=()=>{hide('board');show('menu');if(loaded===LIST.length&&checkPlayer())start()};
 const _u=update;
 $('bStart').onclick=()=>{if(loaded===LIST.length&&checkPlayer())start()};loadAll();$('bAgain').onclick=start;
 $('bResume').onclick=()=>pause(false);
-$('bQuit').onclick=$('bMenu').onclick=()=>{G.state='menu';G.chickens=[];hide('pause');hide('over');show('menu')};
+$('bQuit').onclick=$('bMenu').onclick=()=>{musicStop();G.state='menu';G.chickens=[];hide('pause');hide('over');show('menu')};
 $('bFull').onclick=()=>{try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d);screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};
 setInterval(()=>{if(G.state==='play')G.maxX=Math.max(G.maxX,G.px)},200);
 })();
