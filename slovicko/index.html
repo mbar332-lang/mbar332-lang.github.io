@@ -210,6 +210,10 @@
   #lbList{ list-style:none; padding:0; margin:8px 0 0 0; max-height:260px; overflow:auto; }
   #lbList li{ display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid #2a2750; font-size:0.85rem; }
   #lbList li span.rank{ color:var(--muted); width:22px; }
+  .lbTabs{ display:flex; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }
+  .lbTabs button{ background:transparent; color:var(--muted); border:1px solid var(--tile-border); border-radius:14px; padding:5px 12px; font-size:0.8rem; cursor:pointer; touch-action:manipulation; }
+  .lbTabs button.on{ background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent; }
+  .lbMsg{ color:var(--muted); font-size:0.8rem; min-height:16px; margin-top:6px; }
 
   @media (max-width:480px){
     .board{ padding:8px 8px; gap:8px; }
@@ -282,6 +286,12 @@
 <div class="overlay" id="lbOverlay">
   <div class="card">
     <h2>🏆 Rebríček</h2>
+    <div class="lbTabs" id="lbTabs">
+      <button type="button" data-t="day" class="on">Dnes</button>
+      <button type="button" data-t="all">Celkovo</button>
+      <button type="button" data-t="local">Toto zariadenie</button>
+    </div>
+    <div class="lbMsg" id="lbMsg"></div>
     <ul id="lbList"></ul>
     <button class="secondary" id="closeLbBtn" type="button">Zavrieť</button>
   </div>
@@ -298,6 +308,7 @@
     <div class="scoreline"><span>Použité nápovedy</span><b id="endHints"></b></div>
     <div class="scoreline" style="font-size:1.1rem;"><span>Celkové skóre</span><b id="endScore"></b></div>
     <button class="primary" id="saveScoreBtn" type="button">Uložiť do rebríčka</button>
+    <div class="lbMsg" id="saveStatus"></div>
     <button class="secondary" id="restartBtn" type="button">Hrať znova (dnešné slová)</button>
   </div>
 </div>
@@ -872,34 +883,105 @@ function showEndGame(){
   document.getElementById("endScore").textContent = final;
   document.getElementById("endOverlay").dataset.finalScore = final;
   document.getElementById("endOverlay").dataset.time = mm+":"+ss;
+  document.getElementById("endOverlay").dataset.secs = secs;
+  document.getElementById("endOverlay").dataset.hints = hintsUsed;
+  document.getElementById("saveStatus").textContent = "";
   document.getElementById("endOverlay").classList.add("show");
 }
 
 /* ============ leaderboard ============ */
-const LB_KEY = "slovicko_scores";
+// Spoločná online tabuľka (rovnaký Supabase projekt ako World Question a Sliepkový front)
+const CFG = {
+  url: "https://tixkcthqtyzlodufpihq.supabase.co",
+  key: "sb_publishable_DC-Gay8mpzK6gq8dtS_qDg_66uIiOoV",
+  table: "slovicko_scores"
+};
+const LB_KEY = "slovicko_scores"; // záloha v tomto zariadení
+let lbTab = "day";
+function puzzleDay(){
+  const d = new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function fmtSecs(t){ t = Number(t)||0; return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); }
+function api(path, opt){
+  opt = opt || {};
+  const headers = Object.assign({ apikey: CFG.key, "Content-Type": "application/json" }, opt.headers || {});
+  return fetch(CFG.url + "/rest/v1/" + path, Object.assign({}, opt, { headers: headers }))
+    .then(function(r){
+      if (!r.ok) return r.text().then(function(t){ throw new Error(r.status + " " + t); });
+      return r.status === 204 ? null : r.json();
+    });
+}
 function loadLeaderboard(){
   try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch(e){ return []; }
 }
-function saveLeaderboardEntry(nick, score, time){
+function saveLocalEntry(nick, score, time){
   let list = loadLeaderboard();
   list.push({ nick: nick, av: getStoredAv(), score: score, time: time, date: todayKey() });
   list.sort(function(a,b){ return b.score-a.score; });
   list = list.slice(0,50);
   try { localStorage.setItem(LB_KEY, JSON.stringify(list)); } catch(e){}
-  renderLeaderboard();
 }
-function renderLeaderboard(){
+function saveLeaderboardEntry(nick, score, time, secs, hints){
+  saveLocalEntry(nick, score, time);
+  const st = document.getElementById("saveStatus");
+  st.textContent = "Ukladám výsledok do spoločného rebríčka…";
+  const row = {
+    nick: String(nick).slice(0,20), avatar: getStoredAv(), score: Math.max(0, Math.min(10000, score)),
+    time_sec: Math.max(0, Math.min(86400, Number(secs)||0)), hints: Math.max(0, Math.min(6, Number(hints)||0)),
+    day: puzzleDay()
+  };
+  return api(CFG.table, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) })
+    .then(function(){
+      return fetch(CFG.url + "/rest/v1/" + CFG.table + "?select=id&day=eq." + row.day + "&score=gt." + row.score,
+                   { method: "HEAD", headers: { apikey: CFG.key, Prefer: "count=exact" } });
+    })
+    .then(function(r){
+      const tot = +(((r.headers.get("content-range") || "").split("/")[1]) || NaN);
+      st.textContent = isNaN(tot) ? "Výsledok je uložený v spoločnom rebríčku." : ("Uložené · dnes si na " + (tot+1) + ". mieste");
+    })
+    .catch(function(e){
+      console.warn(e);
+      st.textContent = "Do spoločného rebríčka sa nepodarilo uložiť, výsledok ostal v tomto zariadení.";
+    });
+}
+function renderRows(rows, fromLocal){
   const ul = document.getElementById("lbList");
-  const list = loadLeaderboard().slice(0,10);
   ul.innerHTML = "";
-  if (!list.length){
-    ul.innerHTML = '<li style="justify-content:center; color:var(--muted);">Zatiaľ žiadne výsledky</li>';
+  if (!rows.length){
+    ul.innerHTML = '<li style="justify-content:center; color:var(--muted);">Zatiaľ žiadne výsledky. Buď prvý!</li>';
     return;
   }
-  list.forEach(function(entry,i){
+  rows.forEach(function(entry,i){
     const li = document.createElement("li");
-    li.innerHTML = "<span><span class='rank'>#"+(i+1)+"</span>"+escHtml(entry.av||"")+" "+escHtml(entry.nick)+"</span><span><b>"+escHtml(entry.score)+"</b> &middot; "+escHtml(entry.time)+"</span>";
+    const av = fromLocal ? (entry.av||"") : (entry.avatar||"");
+    const time = fromLocal ? entry.time : fmtSecs(entry.time_sec);
+    li.innerHTML = "<span><span class='rank'>#"+(i+1)+"</span>"+escHtml(av)+" "+escHtml(entry.nick)+"</span><span><b>"+escHtml(entry.score)+"</b> &middot; "+escHtml(time)+"</span>";
     ul.appendChild(li);
+  });
+}
+function renderLeaderboard(){
+  const msg = document.getElementById("lbMsg");
+  document.querySelectorAll("#lbTabs button").forEach(function(b){ b.classList.toggle("on", b.dataset.t === lbTab); });
+  if (lbTab === "local"){
+    msg.textContent = "Výsledky uložené v tomto zariadení";
+    renderRows(loadLeaderboard().slice(0,10), true);
+    return;
+  }
+  msg.textContent = "Načítavam…";
+  document.getElementById("lbList").innerHTML = "";
+  const tab = lbTab;
+  let q = CFG.table + "?select=nick,avatar,score,time_sec&order=score.desc,created_at.asc&limit=10";
+  if (tab === "day") q += "&day=eq." + puzzleDay();
+  api(q).then(function(rows){
+    if (tab !== lbTab) return;
+    msg.textContent = tab === "day" ? "Najlepší hráči dnešnej výzvy" : "Najlepší hráči všetkých čias";
+    renderRows(rows || [], false);
+  }).catch(function(e){
+    if (tab !== lbTab) return;
+    console.warn(e);
+    msg.textContent = "Spoločný rebríček sa nedá načítať – zobrazujem výsledky z tohto zariadenia.";
+    renderRows(loadLeaderboard().slice(0,10), true);
   });
 }
 
@@ -1030,6 +1112,12 @@ document.getElementById("musicBtn").addEventListener("click", function(e){
 document.getElementById("rulesBtn").addEventListener("click", function(){ document.getElementById("rulesOverlay").classList.add("show"); });
 document.getElementById("closeRulesBtn").addEventListener("click", function(){ document.getElementById("rulesOverlay").classList.remove("show"); });
 document.getElementById("lbBtn").addEventListener("click", function(){ renderLeaderboard(); document.getElementById("lbOverlay").classList.add("show"); });
+document.getElementById("lbTabs").addEventListener("click", function(e){
+  const b = e.target.closest("button[data-t]");
+  if (!b) return;
+  lbTab = b.dataset.t;
+  renderLeaderboard();
+});
 document.getElementById("closeLbBtn").addEventListener("click", function(){ document.getElementById("lbOverlay").classList.remove("show"); });
 document.getElementById("startBtn").addEventListener("click", function(){
   const v = document.getElementById("nickInput").value.trim();
@@ -1045,7 +1133,7 @@ document.getElementById("saveScoreBtn").addEventListener("click", function(){
   const overlay = document.getElementById("endOverlay");
   const score = Number(overlay.dataset.finalScore||0);
   const time = overlay.dataset.time||"00:00";
-  saveLeaderboardEntry(getStoredNick()||"Hráč", score, time);
+  saveLeaderboardEntry(getStoredNick()||"Hráč", score, time, overlay.dataset.secs, overlay.dataset.hints);
   document.getElementById("saveScoreBtn").disabled = true;
   document.getElementById("saveScoreBtn").textContent = "Uložené ✓";
 });
@@ -1074,7 +1162,6 @@ document.addEventListener("keydown", function(e){
 try{
   initGame();
   renderAll();
-  renderLeaderboard();
   initParticles();
   const storedNick = getStoredNick();
   updatePlayerBtn();

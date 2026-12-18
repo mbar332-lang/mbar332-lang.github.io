@@ -67,7 +67,7 @@ const GAMES=[
   table:'chicken_scores',sub:r=>`${r.kills} sliepok`},
  {id:'sl',name:'Slovíčko',href:'slovicko/',img:'img/slovicko.jpg',badge:'🔤 Denná slovná hra',
   desc:'Každý deň 6 nových slovenských slov. Hádaj celé slová alebo jednotlivé písmená, odhalené písmená sa ukážu vo všetkých slovách naraz. Nápovedy a časový násobiteľ.',
-  local:'slovicko_scores',sub:r=>`čas ${r.time}`}
+  table:'slovicko_scores',local:'slovicko_scores',sub:r=>`čas ${r.time||(String(Math.floor((r.time_sec||0)/60)).padStart(2,'0')+':'+String((r.time_sec||0)%60).padStart(2,'0'))}`}
 ];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -77,20 +77,19 @@ $('games').innerHTML=GAMES.map(g=>`<article class="game">
   <div class="top"><h3>🏆 Najlepší hráči</h3><div class="msg" id="m-${g.id}">Načítavam rebríček…</div><ol class="lb" id="lb-${g.id}"></ol></div></div>
 </article>`).join('');
 try{const m=JSON.parse(localStorage.getItem('wq_player')||'null');if(m&&m.nick){$('meAv').textContent=m.av||'🙂';$('meNick').textContent=m.nick;$('me').hidden=false}}catch(e){}
-GAMES.forEach(g=>{
-  if(g.local){ // rebríček uložený v tomto zariadení (Slovíčko)
+function showLocal(g){ // záloha: rebríček uložený v tomto zariadení
     let rows=[];try{rows=JSON.parse(localStorage.getItem(g.local)||'[]')}catch(e){}
     rows=rows.slice().sort((a,b)=>b.score-a.score).slice(0,5);const m=$('m-'+g.id);
     if(!rows.length){m.textContent='Zatiaľ bez výsledkov v tomto zariadení. Buď prvý!';return}
     m.textContent='Výsledky z tohto zariadenia';
     $('lb-'+g.id).innerHTML=rows.map((r,i)=>`<li><span class="rk">${i+1}.</span><span class="ava">${esc(r.av||'🙂')}</span><span class="nm">${esc(r.nick)} <small style="color:var(--mut);font-weight:400">· ${esc(g.sub(r))}</small></span><span class="sc">${Number(r.score).toLocaleString('sk-SK')}</span></li>`).join('');
-    return;
-  }
+}
+GAMES.forEach(g=>{
   fetch(`${CFG.url}/rest/v1/${g.table}?select=*&order=score.desc,created_at.asc&limit=5`,{headers:{apikey:CFG.key}})
   .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
   .then(rows=>{const m=$('m-'+g.id);if(!rows.length){m.textContent='Zatiaľ bez výsledkov. Buď prvý!';return}m.textContent='';
     $('lb-'+g.id).innerHTML=rows.map((r,i)=>`<li><span class="rk">${i+1}.</span><span class="ava">${esc(r.avatar)}</span><span class="nm">${esc(r.nick)} <small style="color:var(--mut);font-weight:400">· ${esc(g.sub(r))}</small></span><span class="sc">${Number(r.score).toLocaleString('sk-SK')}</span></li>`).join('')})
-  .catch(()=>{$('m-'+g.id).textContent='Rebríček sa teraz nedá načítať.'});
+  .catch(()=>{if(g.local){showLocal(g)}else{$('m-'+g.id).textContent='Rebríček sa teraz nedá načítať.'}});
 });
 }
 </script>
