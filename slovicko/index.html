@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Slovíčko – denná slovná hra</title>
+<meta name="description" content="Slovíčko: denná slovenská slovná hra od Mbar332. Každý deň 6 nových slov, zdieľané odhaľovanie písmen, nápovedy, časomiera a rebríček.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔤</text></svg>">
+<style>
+  :root{
+    --panel:#17132ecc;
+    --panel2:#1a1535cc;
+    --tile-border:#524c7d;
+    --text:#f6f3ff;
+    --muted:#b2acdd;
+    --correct:#3ddc97;
+    --present:#ffc93c;
+    --absent:#3a3a4e;
+    --accent:#9b6bff;
+    --accent2:#ff5fae;
+    --accent3:#38d6ff;
+    --accent4:#ffb02e;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{ touch-action: manipulation; }
+  body{
+    margin:0;
+    min-height:100vh;
+    color:var(--text);
+    font-family: "Segoe UI", Arial, sans-serif;
+    background:#0a0820;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  /* ---------- vivid animated background ---------- */
+  #auroraBg{
+    position:fixed; inset:-10%; z-index:0;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(155,107,255,0.55), transparent 45%),
+      radial-gradient(circle at 80% 15%, rgba(255,95,174,0.5), transparent 45%),
+      radial-gradient(circle at 30% 85%, rgba(56,214,255,0.45), transparent 45%),
+      radial-gradient(circle at 85% 80%, rgba(255,176,46,0.4), transparent 45%),
+      linear-gradient(135deg,#0a0820,#140e33 60%,#0a0820);
+    background-size:200% 200%;
+    animation: aurora 24s ease-in-out infinite;
+    filter:blur(10px);
+  }
+  @keyframes aurora{
+    0%{ background-position: 0% 0%, 100% 0%, 0% 100%, 100% 100%, 0 0; }
+    50%{ background-position: 100% 50%, 20% 60%, 60% 20%, 10% 40%, 0 0; }
+    100%{ background-position: 0% 0%, 100% 0%, 0% 100%, 100% 100%, 0 0; }
+  }
+  #bgCanvas{ position:fixed; inset:0; width:100%; height:100%; z-index:0; opacity:0.75; pointer-events:none; }
+  .grain{
+    position:fixed; inset:0; z-index:0; opacity:0.035; pointer-events:none; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .wrap{ position:relative; z-index:1; max-width:760px; margin:0 auto; padding:14px 12px 50px; }
+
+  header.top{ text-align:center; margin-bottom:10px; }
+  h1{
+    letter-spacing:3px;
+    font-size:clamp(1.5rem, 6vw, 2.3rem);
+    margin:4px 0 2px 0;
+    background:linear-gradient(90deg,var(--accent3),var(--accent),var(--accent2),var(--accent4),var(--accent3));
+    background-size:300% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation: shimmer 6s linear infinite;
+  }
+  @keyframes shimmer{ 0%{background-position:0% 50%;} 100%{background-position:300% 50%;} }
+  .subtitle{ font-size:0.8rem; color:var(--muted); margin-bottom:4px; }
+
+  #fatalError{
+    display:none; position:fixed; top:0; left:0; right:0; z-index:9999;
+    background:#c0392b; color:#fff; padding:10px 14px; font-size:0.8rem; text-align:center;
+  }
+
+  .topbar{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+    gap:8px; margin:10px 0 12px 0;
+  }
+  .pill{
+    background:var(--panel); border:1px solid var(--tile-border); border-radius:20px;
+    padding:6px 14px; font-size:0.85rem; display:flex; align-items:center; gap:6px;
+    backdrop-filter: blur(8px);
+  }
+  .pill b{ color:#fff; }
+  .iconbtn{
+    background:var(--panel); border:1px solid var(--tile-border); color:var(--text);
+    border-radius:20px; padding:6px 14px; font-size:0.85rem; cursor:pointer;
+    touch-action:manipulation;
+  }
+  .iconbtn.active{ background:var(--accent); border-color:var(--accent); }
+
+  .modeToggle{ display:flex; border:1px solid var(--tile-border); border-radius:20px; overflow:hidden; }
+  .modeToggle button{
+    background:transparent; color:var(--muted); border:none; padding:6px 14px; cursor:pointer;
+    font-size:0.85rem; font-weight:bold; touch-action:manipulation;
+  }
+  .modeToggle button.on{ background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; }
+
+  /* letter progress chips */
+  #letterTracker{
+    display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-bottom:16px;
+  }
+  .chip{
+    background:var(--panel); border:1px solid var(--tile-border); border-radius:8px;
+    padding:4px 8px; font-size:0.75rem; min-width:52px; text-align:center;
+  }
+  .chip b{ display:block; font-size:0.95rem; }
+  .chip.done{ border-color:var(--correct); background:#143d2d; box-shadow:0 0 10px rgba(61,220,151,0.5); }
+
+  /* boards: stacked vertically, one per row */
+  #boards{
+    display:flex; flex-direction:column; gap:10px; margin-bottom:18px;
+  }
+  .board{
+    background:linear-gradient(135deg,var(--panel),var(--panel2));
+    border:1px solid var(--tile-border); border-radius:14px;
+    padding:10px 14px; backdrop-filter: blur(8px); transition:border-color .2s, box-shadow .2s;
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  }
+  .board.active{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset, 0 0 18px rgba(155,107,255,0.35); }
+  .board.solved{ border-color:var(--correct); box-shadow:0 0 14px rgba(61,220,151,0.3); }
+  .board.failed{ border-color:#c75454; }
+  .board-main{ display:flex; align-items:center; gap:12px; flex:1 1 auto; min-width:0; }
+  .board-head{
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    font-size:0.68rem; color:var(--muted); cursor:pointer; width:52px; flex:0 0 auto;
+  }
+  .board-head .idx{ font-weight:bold; color:var(--text); font-size:0.9rem; }
+  .board-tiles{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; flex:1 1 auto; max-width:360px; }
+  .btile{
+    aspect-ratio:1; border:2px solid var(--tile-border); border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:bold; font-size:clamp(0.9rem,4vw,1.3rem); text-transform:uppercase;
+  }
+  .btile.correct{ background:var(--correct); border-color:var(--correct); color:#06331f; }
+  .btile.present{ background:var(--present); border-color:var(--present); color:#3a2900; }
+  .btile.absent{ background:var(--absent); border-color:var(--absent); color:#888; }
+  .history{ display:none; flex-direction:column; gap:4px; margin-top:6px; width:100%; }
+  .history.open{ display:flex; }
+  .histrow{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; max-width:360px; margin-left:64px; }
+  .histrow .btile{ font-size:clamp(0.65rem,2.8vw,0.9rem); }
+  .expandBtn{ background:none; border:none; color:var(--accent3); font-size:0.72rem; cursor:pointer; padding:2px 0; touch-action:manipulation; flex:0 0 100%; text-align:left; margin-left:64px; }
+  .board{ cursor:pointer; }
+  .btile.cursor{ border-color:var(--accent3); box-shadow:0 0 0 2px var(--accent3), 0 0 12px rgba(56,214,255,0.6); }
+  .btile.typed{ border-color:#8f88c4; }
+  .hintBtn{
+    background:linear-gradient(90deg,rgba(255,176,46,0.18),rgba(255,95,174,0.18));
+    border:1px solid rgba(255,176,46,0.6); color:#ffd27a; border-radius:16px;
+    padding:5px 10px; font-size:0.72rem; font-weight:bold; cursor:pointer; flex:0 0 auto;
+    touch-action:manipulation; white-space:nowrap;
+  }
+  .hintText{
+    flex:0 0 100%; margin-left:64px; font-size:0.8rem; color:#ffe2a8;
+    background:rgba(255,176,46,0.1); border-left:3px solid var(--accent4);
+    padding:6px 10px; border-radius:6px;
+  }
+  @media (max-width:480px){ .hintText{ margin-left:0; } .hintBtn{ padding:5px 8px; } }
+
+  #message{ text-align:center; min-height:24px; font-weight:bold; margin-bottom:6px; }
+
+  /* keyboard */
+  #keyboard{ display:flex; flex-direction:column; gap:6px; max-width:560px; margin:0 auto; }
+  .krow{ display:flex; justify-content:center; gap:4px; }
+  .key{
+    background:#423c66; color:var(--text); border:none; border-radius:6px;
+    padding:clamp(9px,2.4vh,14px) 0; flex:1; max-width:40px; font-size:0.82rem; font-weight:bold;
+    text-transform:uppercase; cursor:pointer; user-select:none; touch-action:manipulation;
+    transition: transform .08s, background .15s;
+  }
+  .key:active{ transform: scale(0.92); }
+  .key.wide{ max-width:56px; font-size:0.62rem; }
+  .key.full{ background:var(--correct); color:#06331f; }
+  .key.partial{ background:var(--present); color:#3a2900; }
+  .key.tested-absent{ background:#2a2a38; color:#666; }
+  .key:disabled{ opacity:0.45; cursor:default; }
+
+  /* overlays */
+  .overlay{
+    position:fixed; inset:0; background:rgba(5,5,20,0.8); display:none;
+    align-items:center; justify-content:center; z-index:50; padding:16px;
+  }
+  .overlay.show{ display:flex; }
+  .card{
+    background:#191633; border:1px solid var(--tile-border); border-radius:16px;
+    padding:22px; max-width:420px; width:100%; max-height:84vh; overflow:auto;
+    box-shadow:0 0 40px rgba(155,107,255,0.25);
+  }
+  .card h2{ margin-top:0; }
+  .card input[type=text]{
+    width:100%; padding:10px; border-radius:8px; border:1px solid var(--tile-border);
+    background:#0e0c24; color:var(--text); font-size:1rem; margin:8px 0;
+  }
+  .card button.primary{
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#fff; border:none; border-radius:8px;
+    padding:10px 18px; font-weight:bold; cursor:pointer; width:100%; margin-top:6px;
+    touch-action:manipulation;
+  }
+  .card button.secondary{
+    background:transparent; color:var(--muted); border:1px solid var(--tile-border);
+    border-radius:8px; padding:8px 16px; cursor:pointer; width:100%; margin-top:8px;
+    touch-action:manipulation;
+  }
+  .scoreline{ display:flex; justify-content:space-between; font-size:0.9rem; margin:4px 0; }
+  .scoreline b{ color:#fff; }
+  #lbList{ list-style:none; padding:0; margin:8px 0 0 0; max-height:260px; overflow:auto; }
+  #lbList li{ display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid #2a2750; font-size:0.85rem; }
+  #lbList li span.rank{ color:var(--muted); width:22px; }
+
+  @media (max-width:480px){
+    .board{ padding:8px 8px; gap:8px; }
+    .board-head{ width:40px; }
+    .histrow, .expandBtn{ margin-left:48px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="auroraBg"></div>
+<canvas id="bgCanvas"></canvas>
+<div class="grain"></div>
+<div id="fatalError"></div>
+
+<div class="wrap">
+  <header class="top">
+    <h1>SLOVÍČKO</h1>
+    <div class="subtitle">Denná výzva &middot; 6 slov, jedna záhada písmen</div>
+    <div data-mbar-games="Prepni na inú hru"></div>
+  </header>
+
+  <div class="topbar">
+    <div class="pill">⏱ <b id="timerDisplay">00:00</b></div>
+    <div class="modeToggle">
+      <button id="modeWordBtn" class="on">Slovo</button>
+      <button id="modePismenoBtn">Písmeno</button>
+    </div>
+    <button class="iconbtn" id="musicBtn">🔈 Hudba</button>
+    <button class="iconbtn" id="rulesBtn">? Pravidlá</button>
+    <button class="iconbtn" id="lbBtn">🏆 Rebríček</button>
+    <button class="iconbtn" id="playerBtn" type="button">👤 Prezývka</button>
+  </div>
+
+  <div id="letterTracker"></div>
+
+  <div id="message"></div>
+  <div id="boards"></div>
+
+  <div id="keyboard"></div>
+  <div style="text-align:center;color:var(--muted);font-size:0.75rem;margin-top:22px;">Created by Mbar332</div>
+</div>
+
+<!-- Nickname overlay -->
+<div class="overlay" id="nickOverlay">
+  <div class="card">
+    <h2>Vitaj v Slovíčku</h2>
+    <p style="color:var(--muted); font-size:0.9rem;">Zadaj si prezývku pred začiatkom dnešnej výzvy.</p>
+    <input type="text" id="nickInput" maxlength="20" placeholder="Tvoja prezývka">
+    <button class="primary" id="startBtn" type="button">Hrať</button>
+  </div>
+</div>
+
+<!-- Rules overlay -->
+<div class="overlay" id="rulesOverlay">
+  <div class="card">
+    <h2>Ako sa hrá</h2>
+    <p>Každý deň sa vygeneruje 6 slovenských slov, rovnakých pre všetkých hráčov daný deň.</p>
+    <p><b>Režim Slovo:</b> klikni na slovo (alebo priamo na políčko, ktoré chceš vyplniť) a píš. Už odhalené zelené písmená sa nemusia písať znova. Správne umiestnené písmená sa hneď odhalia vo všetkých 6 slovách, kdekoľvek sa v nich nachádzajú.</p>
+    <p><b>Režim Písmeno:</b> klikni na písmeno na klávesnici a hra ti povie, v koľkých slovách a na ktorých miestach sa nachádza — odhalí ho všade naraz.</p>
+    <p><b>Poradie slov nie je pevné:</b> ak napíšeš ktorékoľvek z dnešných slov do akéhokoľvek riadku, uzná sa a presunie sa tam. Prázdny riadok si „vezme“ to slovo, ktorému sa tvoj pokus najviac podobá.</p>
+    <p><b>Nápoveda:</b> pri každom slove je skrytá nápoveda. Jej otvorenie zníži tvoje konečné skóre o 3 %.</p>
+    <p>Hore sleduj počet nájdených výskytov každého písmena (napr. „S 1 z 8“).</p>
+    <p><b>Skóre:</b> za každé vyriešené slovo získaš body (menej, ak ti to trvalo viac pokusov), od bodov sa odpočíta pokuta za zle tipnuté písmená a výsledok sa vynásobí časovým násobiteľom — čím rýchlejšie dohráš, tým vyšší násobiteľ.</p>
+    <button class="secondary" id="closeRulesBtn" type="button">Zavrieť</button>
+  </div>
+</div>
+
+<!-- Leaderboard overlay -->
+<div class="overlay" id="lbOverlay">
+  <div class="card">
+    <h2>🏆 Rebríček</h2>
+    <ul id="lbList"></ul>
+    <button class="secondary" id="closeLbBtn" type="button">Zavrieť</button>
+  </div>
+</div>
+
+<!-- End game overlay -->
+<div class="overlay" id="endOverlay">
+  <div class="card">
+    <h2>Výzva dokončená!</h2>
+    <div class="scoreline"><span>Čas</span><b id="endTime"></b></div>
+    <div class="scoreline"><span>Body za slová</span><b id="endWords"></b></div>
+    <div class="scoreline"><span>Pokuta za zlé písmená</span><b id="endPenalty"></b></div>
+    <div class="scoreline"><span>Časový násobiteľ</span><b id="endMult"></b></div>
+    <div class="scoreline"><span>Použité nápovedy</span><b id="endHints"></b></div>
+    <div class="scoreline" style="font-size:1.1rem;"><span>Celkové skóre</span><b id="endScore"></b></div>
+    <button class="primary" id="saveScoreBtn" type="button">Uložiť do rebríčka</button>
+    <button class="secondary" id="restartBtn" type="button">Hrať znova (dnešné slová)</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============ defensive error reporting ============ */
+function showFatal(msg){
+  const el = document.getElementById("fatalError");
+  if (!el) return;
+  el.textContent = "Chyba v hre: " + msg + " (skús obnoviť stránku)";
+  el.style.display = "block";
+}
+window.addEventListener("error", function(e){
+  showFatal((e && e.message) ? e.message : "neznáma chyba");
+});
+
+/* ============ WORD POOL ============ */
+const WORD_POOL = [
+  "DOMOV","SLOVO","HLAVA","STOLY","OBLAK","ZVUKY","MESTO","VLAKY","OSOBA","KNIHA",
+  "VODCA","ROBOT","LAMPA","VIDEO","TEXTY","FILMY","ZEBRA","OPICA","MATKA","SRDCE",
+  "SMOLA","STENA","OKRAJ","DOSKA","HRACH","VLASY","RIEKA","KVETY","HRIBY","ZAJAC",
+  "STROM","PRÁCA","VEČER","KRÁSA","MÚDRY","ŠKOLA","ŽIVOT","ČASTO","VÁŽNY","VÔBEC",
+  "ĎALEJ","VEĽKÝ","ĽUDIA"
+];
+const HINTS = {
+  "DOMOV":"Miesto, kam sa vždy rád vraciaš.",
+  "SLOVO":"Skladá sa z písmen a z viacerých vznikne veta.",
+  "HLAVA":"Časť tela, na ktorej nosíš čiapku.",
+  "STOLY":"Sedí sa pri nich v reštaurácii (množné číslo).",
+  "OBLAK":"Pláva po oblohe a môže z neho pršať.",
+  "ZVUKY":"Počuješ ich ušami (množné číslo).",
+  "MESTO":"Väčšie ako dedina, má námestie a radnicu.",
+  "VLAKY":"Jazdia po koľajniciach (množné číslo).",
+  "OSOBA":"Iné slovo pre človeka, napríklad v úradnom formulári.",
+  "KNIHA":"Má obálku a strany, čítaš ju.",
+  "VODCA":"Ten, kto vedie skupinu ľudí.",
+  "ROBOT":"Stroj, ktorý pracuje sám, často v továrni.",
+  "LAMPA":"Svieti na stole alebo pri ceste.",
+  "VIDEO":"Pozeráš ho napríklad na YouTube.",
+  "TEXTY":"Napísané slová, napríklad piesní (množné číslo).",
+  "FILMY":"Chodíš na ne do kina (množné číslo).",
+  "ZEBRA":"Pruhované zviera aj priechod pre chodcov.",
+  "OPICA":"Rada lezie po stromoch a je banány.",
+  "MATKA":"Mama, povedané úradne.",
+  "SRDCE":"Bije v hrudi a je symbolom lásky.",
+  "SMOLA":"Opak šťastia.",
+  "STENA":"Vešiaš na ňu obrazy.",
+  "OKRAJ":"Hrana alebo kraj niečoho.",
+  "DOSKA":"Plochý kus dreva.",
+  "HRACH":"Zelené guľôčky v struku.",
+  "VLASY":"Rastú ti na hlave a strihá ich kaderník.",
+  "RIEKA":"Tečie ňou voda, napríklad Dunaj.",
+  "KVETY":"Rastú na lúke a dávajú sa do vázy (množné číslo).",
+  "HRIBY":"Zbierajú sa v lese do košíka (množné číslo).",
+  "ZAJAC":"Ušaté zviera s krátkym chvostíkom.",
+  "STROM":"Má kmeň, konáre a listy.",
+  "PRÁCA":"Chodíš do nej, aby si zarobil.",
+  "VEČER":"Časť dňa po západe slnka.",
+  "KRÁSA":"Vlastnosť niečoho veľmi pekného.",
+  "MÚDRY":"Taký, kto veľa vie a dobre rozmýšľa.",
+  "ŠKOLA":"Chodia do nej žiaci.",
+  "ŽIVOT":"Trvá od narodenia až po smrť.",
+  "ČASTO":"Opak slova zriedka.",
+  "VÁŽNY":"Opak veselého či žartovného.",
+  "VÔBEC":"Ani trochu, hovorí sa spolu so slovom „nie“.",
+  "ĎALEJ":"Tlačidlo na pokračovanie v aplikácii.",
+  "VEĽKÝ":"Opak slova malý.",
+  "ĽUDIA":"Množné číslo slova človek."
+};
+const HINT_PENALTY_PCT = 3;
+const WORD_LEN = 5;
+const MAX_ATTEMPTS = 6;
+const LETTER_RE = /^[A-ZÁÄČĎÉÍĽŇÓÔŠŤÚÝŽ]$/;
+
+/* ============ seeded daily picker ============ */
+function xmur3(str){
+  let h = 1779033703 ^ str.length;
+  for (let i=0;i<str.length;i++){
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return function(){
+    h = Math.imul(h ^ (h >>> 16), 2246822519);
+    h = Math.imul(h ^ (h >>> 13), 3266489917);
+    h ^= h >>> 16;
+    return h >>> 0;
+  };
+}
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function todayKey(){
+  const d = new Date();
+  return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+}
+function pickDailyWords(){
+  const seedFn = xmur3("slovicko-" + todayKey());
+  const rng = mulberry32(seedFn());
+  const pool = WORD_POOL.slice();
+  for (let i = pool.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  return pool.slice(0, 6);
+}
+
+/* ============ state ============ */
+let dailyWords = pickDailyWords();
+let boards = [];
+let letterTotals = {};
+let letterFound = {};
+let letterAbsentTested = new Set();
+let mode = "slovo";
+let activeBoardIndex = 0;
+let timerStarted = false;
+let timerStopped = false;
+let startTime = 0;
+let timerInterval = null;
+let wrongLetterPenalty = 0;
+let gameEnded = false;
+
+const boardsEl = document.getElementById("boards");
+const keyboardEl = document.getElementById("keyboard");
+const letterTrackerEl = document.getElementById("letterTracker");
+const messageEl = document.getElementById("message");
+const timerDisplayEl = document.getElementById("timerDisplay");
+
+const KEY_ROWS_BASE = [
+  "QWERTYUIOP".split(""),
+  "ASDFGHJKL".split(""),
+  ["ENTER", ..."ZXCVBNM".split(""), "DEL"]
+];
+const SLOVAK_EXTRA_ORDER = ["Á","Ä","Č","Ď","É","Í","Ľ","Ň","Ó","Ô","Š","Ť","Ú","Ý","Ž"];
+
+/* ============ init ============ */
+function initGame(){
+  letterTotals = {};
+  letterFound = {};
+  letterAbsentTested = new Set();
+  wrongLetterPenalty = 0;
+  gameEnded = false;
+  boards = dailyWords.map(word => ({
+    word,
+    solvedCells: new Array(WORD_LEN).fill(null),
+    guesses: [],
+    guessCount: 0,
+    solved: false,
+    failed: false,
+    slots: new Array(WORD_LEN).fill(null),
+    cursor: 0,
+    hintUsed: false,
+    expanded: false
+  }));
+  dailyWords.forEach(word=>{
+    for (const ch of word){ letterTotals[ch] = (letterTotals[ch]||0) + 1; }
+  });
+  Object.keys(letterTotals).forEach(ch => letterFound[ch] = 0);
+  activeBoardIndex = boards.findIndex(b=>!b.solved);
+  if (activeBoardIndex === -1) activeBoardIndex = 0;
+  timerStarted = false; timerStopped = false; startTime = 0;
+  if (timerInterval) clearInterval(timerInterval);
+  timerDisplayEl.textContent = "00:00";
+}
+
+/* ============ rendering ============ */
+function renderLetterTracker(){
+  letterTrackerEl.innerHTML = "";
+  Object.keys(letterTotals).sort((a,b)=>a.localeCompare(b,'sk')).forEach(letter=>{
+    const chip = document.createElement("div");
+    const found = letterFound[letter]||0;
+    const total = letterTotals[letter];
+    chip.className = "chip" + (found>=total ? " done" : "");
+    chip.innerHTML = "<b>"+letter+"</b>"+found+" z "+total;
+    letterTrackerEl.appendChild(chip);
+  });
+}
+
+function renderBoards(){
+  boardsEl.innerHTML = "";
+  boards.forEach((b, idx)=>{
+    const div = document.createElement("div");
+    div.className = "board" + (idx===activeBoardIndex && mode==="slovo" && !b.solved ? " active":"") +
+                     (b.solved ? " solved":"") + (b.failed ? " failed":"");
+    div.dataset.idx = idx;
+
+    const isActive = idx===activeBoardIndex && mode==="slovo" && !b.solved && !b.failed;
+    if (isActive) fixCursor(b);
+
+    // clicking anywhere on the board selects it for typing
+    div.addEventListener("click", function(){ selectBoard(idx, null); });
+
+    const main = document.createElement("div");
+    main.className = "board-main";
+
+    const head = document.createElement("div");
+    head.className = "board-head";
+    head.innerHTML = "<span class='idx'>"+(idx+1)+"</span><span>"+b.guessCount+"/"+MAX_ATTEMPTS+"</span>";
+    main.appendChild(head);
+
+    const tiles = document.createElement("div");
+    tiles.className = "board-tiles";
+    for (let i=0;i<WORD_LEN;i++){
+      const t = document.createElement("div");
+      const revealed = b.solvedCells[i];
+      const typed = (!b.solved && !b.failed) ? b.slots[i] : null;
+      let cls = "btile";
+      if (revealed) cls += " correct";
+      else if (typed) cls += " typed";
+      if (isActive && !revealed && b.cursor===i) cls += " cursor";
+      t.className = cls;
+      t.textContent = revealed || typed || "";
+      // clicking a specific tile selects the board AND moves the cursor to that tile
+      t.addEventListener("click", function(e){ e.stopPropagation(); selectBoard(idx, i); });
+      tiles.appendChild(t);
+    }
+    main.appendChild(tiles);
+
+    if (!b.solved && !b.failed && !b.hintUsed){
+      const hintBtn = document.createElement("button");
+      hintBtn.type = "button";
+      hintBtn.className = "hintBtn";
+      hintBtn.textContent = "💡 Nápoveda −" + HINT_PENALTY_PCT + " %";
+      hintBtn.addEventListener("click", function(e){
+        e.stopPropagation();
+        if (gameEnded) return;
+        ensureTimerStarted();
+        b.hintUsed = true;
+        renderBoards();
+      });
+      main.appendChild(hintBtn);
+    }
+    div.appendChild(main);
+
+    if (b.hintUsed){
+      const hint = document.createElement("div");
+      hint.className = "hintText";
+      hint.textContent = "💡 " + (HINTS[b.word] || "Nápoveda nie je k dispozícii.");
+      div.appendChild(hint);
+    }
+
+    if (b.guesses.length){
+      const expandBtn = document.createElement("button");
+      expandBtn.type = "button";
+      expandBtn.className = "expandBtn";
+      expandBtn.textContent = b.expanded ? "Skryť pokusy ▲" : ("Zobraziť pokusy ("+b.guesses.length+") ▼");
+      expandBtn.addEventListener("click", function(e){ e.stopPropagation(); b.expanded = !b.expanded; renderBoards(); });
+      div.appendChild(expandBtn);
+
+      const hist = document.createElement("div");
+      hist.className = "history" + (b.expanded ? " open":"");
+      b.guesses.forEach(function(g){
+        const row = document.createElement("div");
+        row.className = "histrow";
+        g.letters.forEach(function(l, i){
+          const c = document.createElement("div");
+          c.className = "btile " + g.statuses[i];
+          c.textContent = l;
+          row.appendChild(c);
+        });
+        hist.appendChild(row);
+      });
+      div.appendChild(hist);
+    }
+
+    boardsEl.appendChild(div);
+  });
+}
+
+function renderKeyboard(){
+  keyboardEl.innerHTML = "";
+  const extra = SLOVAK_EXTRA_ORDER.filter(ch => letterTotals[ch]);
+  const rows = extra.length ? [KEY_ROWS_BASE[0], KEY_ROWS_BASE[1], extra, KEY_ROWS_BASE[2]] : KEY_ROWS_BASE;
+  rows.forEach(function(rowKeys){
+    const krow = document.createElement("div");
+    krow.className = "krow";
+    rowKeys.forEach(function(k){
+      const btn = document.createElement("button");
+      let cls = "key" + (k.length>1 ? " wide":"");
+      if (LETTER_RE.test(k)){
+        const total = letterTotals[k];
+        if (total){
+          const found = letterFound[k]||0;
+          if (found>=total) cls += " full";
+          else if (found>0) cls += " partial";
+        } else if (letterAbsentTested.has(k)){
+          cls += " tested-absent";
+        }
+      }
+      btn.className = cls;
+      btn.type = "button";
+      btn.textContent = k==="DEL" ? "⌫" : k;
+      if ((k==="ENTER"||k==="DEL") && mode==="pismeno") btn.disabled = true;
+      if (LETTER_RE.test(k) && mode==="pismeno" && (letterAbsentTested.has(k) || (letterTotals[k] && letterFound[k]>=letterTotals[k]))) btn.disabled = true;
+      btn.addEventListener("click", function(){ handleKey(k); });
+      krow.appendChild(btn);
+    });
+    keyboardEl.appendChild(krow);
+  });
+}
+
+function renderAll(){
+  renderLetterTracker();
+  renderBoards();
+  renderKeyboard();
+}
+
+/* ============ timer ============ */
+function ensureTimerStarted(){
+  if (timerStarted || timerStopped) return;
+  timerStarted = true;
+  startTime = Date.now();
+  timerInterval = setInterval(updateTimerDisplay, 250);
+}
+function updateTimerDisplay(){
+  if (!timerStarted || timerStopped) return;
+  const secs = Math.floor((Date.now()-startTime)/1000);
+  const mm = String(Math.floor(secs/60)).padStart(2,"0");
+  const ss = String(secs%60).padStart(2,"0");
+  timerDisplayEl.textContent = mm + ":" + ss;
+}
+function stopTimer(){
+  timerStopped = true;
+  if (timerInterval) clearInterval(timerInterval);
+}
+
+/* ============ game logic ============ */
+function revealLetterEverywhere(letter){
+  boards.forEach(function(b){
+    if (b.solved || b.failed) return;
+    for (let i=0;i<WORD_LEN;i++){
+      if (b.word[i]===letter && b.solvedCells[i]===null){ b.solvedCells[i] = letter; }
+    }
+    if (b.solvedCells.every(function(c){return c!==null;}) && !b.solved){
+      b.solved = true;
+      b.wordScore = b.guessCount===0 ? 60 : Math.max(20, 100 - 10*(b.guessCount-1));
+    }
+  });
+  recalcLetterFound();
+}
+function recalcLetterFound(){
+  Object.keys(letterTotals).forEach(function(l){ letterFound[l]=0; });
+  boards.forEach(function(b){
+    b.solvedCells.forEach(function(c){ if (c) letterFound[c] = (letterFound[c]||0)+1; });
+  });
+}
+
+function scoreGuessAgainst(guess, word){
+  const result = new Array(WORD_LEN).fill("absent");
+  const wl = word.split("");
+  const used = new Array(WORD_LEN).fill(false);
+  for (let i=0;i<WORD_LEN;i++){
+    if (guess[i]===wl[i]){ result[i]="correct"; used[i]=true; }
+  }
+  for (let i=0;i<WORD_LEN;i++){
+    if (result[i]==="correct") continue;
+    const idx = wl.findIndex(function(l,j){ return l===guess[i] && !used[j]; });
+    if (idx!==-1){ result[i]="present"; used[idx]=true; }
+  }
+  return result;
+}
+
+/* ---- cursor helpers: the cursor only stands on tiles that are not yet revealed ---- */
+function openPositions(b){
+  const out = [];
+  for (let i=0;i<WORD_LEN;i++){ if (b.solvedCells[i]===null) out.push(i); }
+  return out;
+}
+function fixCursor(b){
+  const open = openPositions(b);
+  if (!open.length) return;
+  if (open.indexOf(b.cursor) !== -1) return;
+  // move to the nearest open tile to the right, else the first open one
+  const next = open.find(function(i){ return i > b.cursor; });
+  b.cursor = (next !== undefined) ? next : open[0];
+}
+function selectBoard(idx, tileIndex){
+  try{
+    if (gameEnded) return;
+    const b = boards[idx];
+    if (!b || b.solved || b.failed) return;
+    if (mode !== "slovo"){
+      mode = "slovo";
+      document.getElementById("modeWordBtn").classList.add("on");
+      document.getElementById("modePismenoBtn").classList.remove("on");
+    }
+    activeBoardIndex = idx;
+    if (tileIndex !== null && tileIndex !== undefined && b.solvedCells[tileIndex]===null){
+      b.cursor = tileIndex;
+    }
+    fixCursor(b);
+    renderAll();
+  } catch(err){
+    showFatal(err && err.message ? err.message : String(err));
+  }
+}
+function typeLetter(b, k){
+  fixCursor(b);
+  const open = openPositions(b);
+  if (!open.length) return;
+  b.slots[b.cursor] = k;
+  // jump to the next empty open tile after the cursor, else stay
+  const after = open.find(function(i){ return i > b.cursor && !b.slots[i]; });
+  if (after !== undefined) b.cursor = after;
+  else {
+    const nextOpen = open.find(function(i){ return i > b.cursor; });
+    if (nextOpen !== undefined) b.cursor = nextOpen;
+  }
+}
+function deleteLetter(b){
+  fixCursor(b);
+  if (b.slots[b.cursor]){ b.slots[b.cursor] = null; return; }
+  const open = openPositions(b);
+  const before = open.filter(function(i){ return i < b.cursor; });
+  for (let j=before.length-1;j>=0;j--){
+    if (b.slots[before[j]]){ b.slots[before[j]] = null; b.cursor = before[j]; return; }
+  }
+  if (before.length) b.cursor = before[before.length-1];
+}
+function composeGuess(b){
+  let s = "";
+  for (let i=0;i<WORD_LEN;i++){
+    const ch = b.solvedCells[i] || b.slots[i];
+    if (!ch) return null;
+    s += ch;
+  }
+  return s;
+}
+
+function isFreeBoard(x){
+  return !x.solved && !x.failed && !x.hintUsed && x.guesses.length===0 &&
+         x.solvedCells.every(function(c){ return c===null; });
+}
+function swapBoards(i, j){
+  const tmp = boards[i]; boards[i] = boards[j]; boards[j] = tmp;
+  // typed letters belong to the row on screen, not to the word
+  const s = boards[i].slots; boards[i].slots = boards[j].slots; boards[j].slots = s;
+}
+
+function submitGuessForBoard(idx){
+  let b = boards[idx];
+  if (!b || b.solved || b.failed) return;
+  const guess = composeGuess(b);
+  if (!guess){
+    showMessage("Doplň všetky políčka slova.", 1400);
+    return;
+  }
+  // Words are not anchored to a fixed row:
+  // 1) if the guess is exactly any unsolved word of the day, that word moves into this row
+  // 2) if this row is still empty (nothing revealed, no guesses, no hint), it takes the
+  //    empty-row word that best matches the guess
+  const exactIdx = boards.findIndex(function(x){ return !x.solved && !x.failed && x.word===guess; });
+  if (exactIdx !== -1 && exactIdx !== idx){
+    swapBoards(idx, exactIdx);
+  } else if (exactIdx === -1 && isFreeBoard(b)){
+    let bestIdx = idx, bestScore = -1;
+    boards.forEach(function(x, j){
+      if (!isFreeBoard(x)) return;
+      const st = scoreGuessAgainst(guess, x.word);
+      const sc = st.reduce(function(s,v){ return s + (v==="correct"?2:(v==="present"?1:0)); }, 0);
+      if (sc > bestScore){ bestScore = sc; bestIdx = j; }
+    });
+    if (bestIdx !== idx) swapBoards(idx, bestIdx);
+  }
+  b = boards[idx];
+
+  const statuses = scoreGuessAgainst(guess, b.word);
+  b.guesses.push({ letters: guess.split(""), statuses: statuses });
+  b.guessCount++;
+  b.slots = new Array(WORD_LEN).fill(null);
+  b.cursor = 0;
+  statuses.forEach(function(s,i){ if (s==="correct") revealLetterEverywhere(guess[i]); });
+
+  if (!b.solved && b.guessCount>=MAX_ATTEMPTS){
+    b.failed = true;
+    for (let i=0;i<WORD_LEN;i++){ if (b.solvedCells[i]===null) b.solvedCells[i]=b.word[i]; }
+    b.wordScore = 0;
+    recalcLetterFound();
+  }
+  if (idx===activeBoardIndex && (b.solved || b.failed)){
+    const next = boards.findIndex(function(x){ return !x.solved && !x.failed; });
+    if (next!==-1) activeBoardIndex = next;
+  }
+  checkGameEnd();
+  renderAll();
+}
+
+function testLetterGlobally(letter){
+  if (letterAbsentTested.has(letter)) return;
+  if (letterTotals[letter] && letterFound[letter]>=letterTotals[letter]) return;
+  if (letterTotals[letter]){
+    revealLetterEverywhere(letter);
+  } else {
+    letterAbsentTested.add(letter);
+    wrongLetterPenalty += 5;
+  }
+  checkGameEnd();
+  renderAll();
+}
+
+function handleKey(k){
+  try{
+    if (gameEnded) return;
+    ensureTimerStarted();
+    if (mode==="pismeno"){
+      if (LETTER_RE.test(k)) testLetterGlobally(k);
+      return;
+    }
+    const b = boards[activeBoardIndex];
+    if (!b || b.solved || b.failed) return;
+    if (k==="ENTER"){ submitGuessForBoard(activeBoardIndex); }
+    else if (k==="DEL"){ deleteLetter(b); renderBoards(); }
+    else if (k==="LEFT" || k==="RIGHT"){
+      const open = openPositions(b);
+      const pos = open.indexOf(b.cursor);
+      if (pos !== -1){
+        const np = k==="LEFT" ? Math.max(0,pos-1) : Math.min(open.length-1,pos+1);
+        b.cursor = open[np];
+      }
+      renderBoards();
+    }
+    else if (LETTER_RE.test(k)){ typeLetter(b, k); renderBoards(); }
+  } catch(err){
+    showFatal(err && err.message ? err.message : String(err));
+  }
+}
+
+function showMessage(msg, time){
+  messageEl.textContent = msg;
+  if (time) setTimeout(function(){ if (messageEl.textContent===msg) messageEl.textContent=""; }, time);
+}
+
+function checkGameEnd(){
+  if (gameEnded) return;
+  if (boards.every(function(b){ return b.solved || b.failed; })){
+    gameEnded = true;
+    stopTimer();
+    showEndGame();
+  }
+}
+
+/* ============ scoring / end game ============ */
+function timeMultiplier(seconds){
+  if (seconds <= 120) return 3;
+  if (seconds <= 300) return 2;
+  if (seconds <= 600) return 1.5;
+  return 1;
+}
+function showEndGame(){
+  const secs = timerStarted ? Math.floor((Date.now()-startTime)/1000) : 0;
+  const mm = String(Math.floor(secs/60)).padStart(2,"0");
+  const ss = String(secs%60).padStart(2,"0");
+  const wordPoints = boards.reduce(function(s,b){ return s+(b.wordScore||0); },0);
+  const mult = timeMultiplier(secs);
+  const raw = Math.max(0, wordPoints - wrongLetterPenalty);
+  const hintsUsed = boards.filter(function(b){ return b.hintUsed; }).length;
+  const hintFactor = Math.max(0, 1 - hintsUsed * HINT_PENALTY_PCT / 100);
+  const final = Math.round(raw * mult * hintFactor);
+
+  document.getElementById("endTime").textContent = mm+":"+ss;
+  document.getElementById("endWords").textContent = wordPoints;
+  document.getElementById("endPenalty").textContent = "-" + wrongLetterPenalty;
+  document.getElementById("endMult").textContent = "×" + mult;
+  document.getElementById("endHints").textContent = hintsUsed ? (hintsUsed + " × −" + HINT_PENALTY_PCT + " % (−" + (hintsUsed*HINT_PENALTY_PCT) + " %)") : "žiadne";
+  document.getElementById("endScore").textContent = final;
+  document.getElementById("endOverlay").dataset.finalScore = final;
+  document.getElementById("endOverlay").dataset.time = mm+":"+ss;
+  document.getElementById("endOverlay").classList.add("show");
+}
+
+/* ============ leaderboard ============ */
+const LB_KEY = "slovicko_scores";
+function loadLeaderboard(){
+  try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch(e){ return []; }
+}
+function saveLeaderboardEntry(nick, score, time){
+  let list = loadLeaderboard();
+  list.push({ nick: nick, av: getStoredAv(), score: score, time: time, date: todayKey() });
+  list.sort(function(a,b){ return b.score-a.score; });
+  list = list.slice(0,50);
+  try { localStorage.setItem(LB_KEY, JSON.stringify(list)); } catch(e){}
+  renderLeaderboard();
+}
+function renderLeaderboard(){
+  const ul = document.getElementById("lbList");
+  const list = loadLeaderboard().slice(0,10);
+  ul.innerHTML = "";
+  if (!list.length){
+    ul.innerHTML = '<li style="justify-content:center; color:var(--muted);">Zatiaľ žiadne výsledky</li>';
+    return;
+  }
+  list.forEach(function(entry,i){
+    const li = document.createElement("li");
+    li.innerHTML = "<span><span class='rank'>#"+(i+1)+"</span>"+escHtml(entry.av||"")+" "+escHtml(entry.nick)+"</span><span><b>"+escHtml(entry.score)+"</b> &middot; "+escHtml(entry.time)+"</span>";
+    ul.appendChild(li);
+  });
+}
+
+/* ============ nickname ============ */
+// Prezývka a avatar sa zdieľajú so všetkými hrami Mbar332 (kľúč wq_player)
+const NICK_KEY = "slovicko_nick";
+const SHARED_KEY = "wq_player";
+function readShared(){ try { return JSON.parse(localStorage.getItem(SHARED_KEY) || "null") || {}; } catch(e){ return {}; } }
+function getStoredNick(){
+  const sh = readShared();
+  if (sh.nick) return sh.nick;
+  try { return localStorage.getItem(NICK_KEY) || ""; } catch(e){ return ""; }
+}
+function getStoredAv(){ return readShared().av || "🙂"; }
+function setStoredNick(n){
+  try {
+    localStorage.setItem(NICK_KEY, n);
+    const sh = readShared();
+    sh.nick = n; if (!sh.av) sh.av = "🙂";
+    localStorage.setItem(SHARED_KEY, JSON.stringify({ nick: sh.nick, av: sh.av }));
+  } catch(e){}
+}
+function escHtml(t){ return String(t).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function updatePlayerBtn(){
+  const n = getStoredNick();
+  document.getElementById("playerBtn").textContent = (n ? getStoredAv() + " " + n : "👤 Prezývka");
+}
+
+/* ============ soft ambient music ============ */
+let audioCtx = null, musicNodes = [], musicOn = false;
+function startMusic(){
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const master = audioCtx.createGain();
+    master.gain.value = 0.0;
+    master.connect(audioCtx.destination);
+    master.gain.linearRampToValueAtTime(0.06, audioCtx.currentTime + 2);
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 900;
+    filter.connect(master);
+
+    const freqs = [220, 277.18, 329.63, 440];
+    freqs.forEach(function(f,i){
+      const osc = audioCtx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = f;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.25;
+      osc.connect(g);
+      g.connect(filter);
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.value = 0.07 + i*0.02;
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 0.12;
+      lfo.connect(lfoGain);
+      lfoGain.connect(g.gain);
+      osc.start(); lfo.start();
+      musicNodes.push(osc, lfo, g);
+    });
+    musicNodes.push(master, filter);
+    musicOn = true;
+  } catch(e){ showMessage("Hudbu sa nepodarilo spustiť v tomto prehliadači.", 2500); }
+}
+function stopMusic(){
+  musicNodes.forEach(function(n){ try{ n.stop && n.stop(); n.disconnect && n.disconnect(); }catch(e){} });
+  musicNodes = [];
+  musicOn = false;
+}
+
+/* ============ background particles ============ */
+function initParticles(){
+  try{
+    const canvas = document.getElementById("bgCanvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let w,h, particles=[];
+    const hues = ["#9b6bff","#ff5fae","#38d6ff","#ffb02e","#ffffff"];
+    function resize(){ w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+    resize();
+    window.addEventListener("resize", resize);
+    for (let i=0;i<70;i++){
+      particles.push({
+        x: Math.random()*w, y: Math.random()*h,
+        r: Math.random()*2+0.5,
+        vy: Math.random()*0.18+0.04,
+        a: Math.random()*0.5+0.25,
+        c: hues[Math.floor(Math.random()*hues.length)]
+      });
+    }
+    function tick(){
+      ctx.clearRect(0,0,w,h);
+      particles.forEach(function(p){
+        ctx.globalAlpha = p.a;
+        ctx.fillStyle = p.c;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        ctx.fill();
+        p.y -= p.vy;
+        if (p.y < -5){ p.y = h+5; p.x = Math.random()*w; }
+      });
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(tick);
+    }
+    tick();
+  } catch(e){ /* purely decorative, ignore failures */ }
+}
+
+/* ============ wire up UI ============ */
+document.getElementById("modeWordBtn").addEventListener("click", function(){
+  mode = "slovo";
+  document.getElementById("modeWordBtn").classList.add("on");
+  document.getElementById("modePismenoBtn").classList.remove("on");
+  renderAll();
+});
+document.getElementById("modePismenoBtn").addEventListener("click", function(){
+  mode = "pismeno";
+  document.getElementById("modePismenoBtn").classList.add("on");
+  document.getElementById("modeWordBtn").classList.remove("on");
+  renderAll();
+});
+document.getElementById("musicBtn").addEventListener("click", function(e){
+  if (musicOn){ stopMusic(); e.target.textContent = "🔈 Hudba"; }
+  else { startMusic(); e.target.textContent = "🔊 Hudba"; }
+});
+document.getElementById("rulesBtn").addEventListener("click", function(){ document.getElementById("rulesOverlay").classList.add("show"); });
+document.getElementById("closeRulesBtn").addEventListener("click", function(){ document.getElementById("rulesOverlay").classList.remove("show"); });
+document.getElementById("lbBtn").addEventListener("click", function(){ renderLeaderboard(); document.getElementById("lbOverlay").classList.add("show"); });
+document.getElementById("closeLbBtn").addEventListener("click", function(){ document.getElementById("lbOverlay").classList.remove("show"); });
+document.getElementById("startBtn").addEventListener("click", function(){
+  const v = document.getElementById("nickInput").value.trim();
+  const nick = v || "Hráč";
+  setStoredNick(nick);
+  updatePlayerBtn();
+  document.getElementById("nickOverlay").classList.remove("show");
+});
+document.getElementById("nickInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter"){ e.preventDefault(); document.getElementById("startBtn").click(); }
+});
+document.getElementById("saveScoreBtn").addEventListener("click", function(){
+  const overlay = document.getElementById("endOverlay");
+  const score = Number(overlay.dataset.finalScore||0);
+  const time = overlay.dataset.time||"00:00";
+  saveLeaderboardEntry(getStoredNick()||"Hráč", score, time);
+  document.getElementById("saveScoreBtn").disabled = true;
+  document.getElementById("saveScoreBtn").textContent = "Uložené ✓";
+});
+document.getElementById("restartBtn").addEventListener("click", function(){
+  document.getElementById("endOverlay").classList.remove("show");
+  document.getElementById("saveScoreBtn").disabled = false;
+  document.getElementById("saveScoreBtn").textContent = "Uložiť do rebríčka";
+  initGame();
+  renderAll();
+});
+
+document.addEventListener("keydown", function(e){
+  if (gameEnded) return;
+  const active = document.activeElement;
+  if (active && (active.tagName==="INPUT" || active.tagName==="TEXTAREA")) return;
+  if (document.querySelector(".overlay.show")) return;
+  const key = e.key.toUpperCase();
+  if (key==="ENTER") handleKey("ENTER");
+  else if (key==="BACKSPACE") handleKey("DEL");
+  else if (key==="ARROWLEFT") { e.preventDefault(); handleKey("LEFT"); }
+  else if (key==="ARROWRIGHT") { e.preventDefault(); handleKey("RIGHT"); }
+  else if (LETTER_RE.test(key)) handleKey(key);
+});
+
+/* ============ boot ============ */
+try{
+  initGame();
+  renderAll();
+  renderLeaderboard();
+  initParticles();
+  const storedNick = getStoredNick();
+  updatePlayerBtn();
+  if (storedNick){
+    // prezývka je už známa (aj z inej hry Mbar332) – netreba sa pýtať znova
+    document.getElementById("nickInput").value = storedNick;
+  } else {
+    document.getElementById("nickOverlay").classList.add("show");
+  }
+  document.getElementById("playerBtn").addEventListener("click", function(){
+    document.getElementById("nickInput").value = getStoredNick();
+    document.getElementById("nickOverlay").classList.add("show");
+  });
+} catch(err){
+  showFatal(err && err.message ? err.message : String(err));
+}
+
+})();
+</script>
+<script src="/games-nav.js" defer></script>
+</body>
+</html>

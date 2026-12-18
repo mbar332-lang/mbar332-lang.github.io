@@ -61,6 +61,7 @@
   <div class="avs" id="avs" role="radiogroup" aria-label="Avatar"></div>
   <button class="btn" id="bStart">NAČÍTAVAM…</button><br>
   <button class="btn sec" id="bBoard">🏆 Rebríček</button> <button class="btn sec" id="bMusic">🎵 Hudba: zap</button> <button class="btn sec" id="bFull">Celá obrazovka</button>
+  <div data-mbar-games="Ďalšie hry"><a class="home" href="../">← mbar332 github – všetky hry</a></div>
   <div class="ctr">
     <b>A / D, ← / →</b><span>chôdza (dedina → les → mesto)</span>
     <b>W / Medzerník</b><span>skok</span>
@@ -71,7 +72,6 @@
   </div>
   <div style="font-size:13px;color:#c9d39a">Vzdialené sliepky = viac bodov · Sliepka s helmou vydrží 2 zásahy · Zlatá sliepka +100 bodov a +5 s · Posledných 20 s: SUPER COMBAT SLIEPKA (10 zásahov, raketa = 3)</div>
   <div class="credit">Created by Mbar332</div>
-  <a class="home" href="../">← mbar332 github – všetky hry</a>
 </div></div>
 
 <div id="board" class="ov"><div class="panel">
@@ -95,6 +95,7 @@
   <div id="myRank"></div>
   <button class="btn" id="bAgain">HRAŤ ZNOVA</button><br>
   <button class="btn sec" id="bOverBoard">🏆 Rebríček</button> <button class="btn sec" id="bMenu">Do menu</button>
+  <div data-mbar-games="Ďalšie hry"></div>
   <div class="credit">Created by Mbar332</div>
 </div></div>
 
@@ -612,5 +613,6 @@ $('bFull').onclick=()=>{try{const d=document.documentElement;(d.requestFullscree
 setInterval(()=>{if(G.state==='play')G.maxX=Math.max(G.maxX,G.px)},200);
 })();
 </script>
+<script src="/games-nav.js" defer></script>
 </body>
 </html>
